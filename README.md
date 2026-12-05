@@ -1,151 +1,236 @@
 # Apache Logs Based Autoblock
 
-A lightweight, Apache-native alternative to Fail2Ban.
+A lightweight Apache-native alternative to Fail2Ban.
 
-Apache Logs Based Autoblock analyzes Apache access and error logs, detects abusive IP addresses, generates Apache deny rules, and automatically reloads Apache when changes are detected.
+Apache Logs Based Autoblock monitors Apache access logs, detects abusive clients, automatically generates Apache mod_rewrite blocking rules and reloads Apache when needed.
 
-The project was designed for simple self-hosted environments where transparency, simplicity and maintainability are preferred over complex firewall-based solutions.
+The project was created for simple self-hosted environments where transparency, simplicity and maintainability are preferred over complex firewall-based solutions.
+
+---
 
 ## Features
 
-- Automatic Apache VirtualHost discovery
-- Automatic access and error log discovery
-- Supports multiple VirtualHosts
-- Supports Apache `Define` variables
-- Incremental log processing
-- Automatic detection of suspicious activity
-- Automatic generation of Apache blocking rules
-- Config validation before reload
-- Automatic expiration of old blocks
-- JSON-based state and audit history
+- Automatic CONNECT scan detection
+- Automatic 401 Unauthorized tracking
+- Rolling time window detection
+- Automatic IP blocking
+- Automatic block expiration
+- Stateful log processing
+- Incremental log scanning
+- Apache config validation before reload
+- Automatic Apache graceful reload
+- Human-readable generated configuration
 - No external dependencies
-- No firewall required
-- No daemon required
+- Pure Python 3
 
-## Why?
+---
 
-Most solutions rely on:
-
-- Fail2Ban
-- iptables
-- nftables
-- custom firewall rules
-
-While these solutions are powerful, they also add complexity.
-
-This project follows a simpler approach:
+## How It Works
 
 ```text
-Apache Logs
-     ↓
-Detection Engine
-     ↓
-JSON State
-     ↓
-Apache Config Generation
-     ↓
-apachectl graceful
+Apache Access Logs
+        |
+        v
+   Scan Engine
+        |
+        v
+ Detection Rules
+        |
+        v
+  Blocked IP List
+        |
+        v
+Apache mod_rewrite Rules
+        |
+        v
+ apachectl configtest
+        |
+        v
+ apachectl graceful
 ```
 
-The blocked IPs become part of Apache's own configuration.
+---
 
-## Current Status
+## Current Detection Rules
 
-Project status: Early Development (v0.x)
+### CONNECT Scan Detection
 
-The current focus is:
+Immediately blocks clients issuing CONNECT requests.
 
-1. VirtualHost discovery
-2. Log discovery
-3. State management
-4. Incremental processing
-5. Blocking engine
+Example:
+
+```text
+138.2.225.106 - - [05/Dec/2026:03:34:55 +0200]
+"CONNECT ip.ifconfig.dpdns.org:443 HTTP/1.1"
+```
+
+Reason:
+
+```text
+CONNECT scan
+```
+
+---
+
+### Repeated 401 Responses
+
+Tracks unauthorized requests per IP using a rolling time window.
+
+Default configuration:
+
+```python
+BLOCK_AFTER_UNAUTHORIZED_RESPONSES = 10
+UNAUTHORIZED_WINDOW_HOURS = 24
+```
+
+Example:
+
+```text
+10 failed requests within 24 hours
+```
+
+Reason:
+
+```text
+10 x 401 in last 24h
+```
+
+---
+
+## Generated Apache Configuration
+
+Example:
+
+```apache
+RewriteEngine On
+
+# IP: 138.2.225.106
+# Reason: CONNECT scan
+# VHost: localhost
+# Blocked: 2026-12-05T14:35:13+00:00
+
+RewriteCond %{REMOTE_ADDR} ^138\.2\.225\.106$
+RewriteRule ^ - [F,L]
+```
+
+---
+
+## Block Expiration
+
+Blocked IPs automatically expire after a configurable number of days.
+
+Default:
+
+```python
+BLOCK_RETENTION_DAYS = 30
+```
+
+Expired IPs are automatically removed from both:
+
+- state.json
+- generated Apache configuration
+
+---
 
 ## Configuration
 
-The generated Apache configuration file:
+### Access Logs
 
-```text
-/etc/apache2/conf-available/logs-based-autoblock.conf
+```python
+ACCESS_LOGS = [
+    {
+        "vhost": "localhost",
+        "path": "/var/log/apache2/access.log"
+    }
+]
 ```
 
-After creating the file, enable it once:
+### Error Logs
+
+```python
+ERROR_LOGS = [
+    {
+        "vhost": "localhost",
+        "path": "/var/log/apache2/error.log"
+    }
+]
+```
+
+---
+
+## State File
+
+State information is stored in:
+
+```text
+state.json
+```
+
+The state file contains:
+
+```json
+{
+    "version": 1,
+    "logs": {},
+    "blocked_ips": {},
+    "ip_stats": {}
+}
+```
+
+Stored information:
+
+- Last processed log line
+- Blocked IPs
+- Detection reasons
+- Block timestamps
+- Rolling 401 history
+
+---
+
+## Usage
+
+Run normally:
+
+```bash
+sudo ./scan.py
+```
+
+Process only new log entries since the last run.
+
+---
+
+Rebuild state and scan everything from scratch:
+
+```bash
+sudo ./scan.py --new-state
+```
+
+This will:
+
+- Remove existing state information
+- Reprocess all configured logs
+- Regenerate the Apache configuration
+
+---
+
+## Apache Integration
+
+Enable the generated Apache configuration once:
 
 ```bash
 sudo a2enconf logs-based-autoblock
 sudo apachectl graceful
 ```
 
-## Project Structure
+The script automatically runs:
 
-```text
-/opt/apache-logs-based-autoblock/
-│
-├── apache-logs-based-autoblock.py
-├── state.json
-└── README.md
+```bash
+apachectl configtest
 ```
 
-Generated Apache configuration:
+before applying any changes.
 
-```text
-/etc/apache2/conf-available/logs-based-autoblock.conf
-```
-
-## Planned Detection Rules
-
-### HTTP CONNECT scans
-
-A client issuing HTTP CONNECT requests against a normal Apache web server is very often probing for an open proxy.
-
-Example:
-
-```text
-CONNECT ip.ifconfig.dpdns.org:443 HTTP/1.1
-```
-
-Can be configured for immediate blocking.
-
-### Repeated Unauthorized Requests
-
-Repeated HTTP 401 responses from the same IP can indicate brute-force or automated scanning activity.
-
-Configurable threshold.
-
-### Error Log Analysis
-
-Optional analysis of Apache error logs.
-
-Examples:
-
-```text
-authentication failure
-AH01617
-client denied by server configuration
-```
-
-## State File
-
-State information is stored in JSON format.
-
-Example:
-
-```json
-{
-  "version": 1,
-  "logs": {},
-  "blocked_ips": {}
-}
-```
-
-The state file contains:
-
-- last processed log positions
-- blocked IP metadata
-- detection reasons
-- source VirtualHost
-- source log file
-- timestamps
+---
 
 ## Philosophy
 
@@ -158,11 +243,22 @@ This project intentionally favors:
 
 over:
 
-- maximum performance
-- firewall integration
+- firewalls
+- IDS systems
 - complex rule engines
+- external dependencies
 
-The goal is for a system administrator to fully understand the entire project within a few minutes.
+The goal is for a system administrator to understand the entire project in less than one hour.
+
+---
+
+## Requirements
+
+- Python 3.11+
+- Apache 2.4+
+- mod_rewrite enabled
+
+---
 
 ## License
 
