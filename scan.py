@@ -12,7 +12,7 @@ import re
 # Configuration
 # ==========================================================
 
-PROJECT_DIR = "/opt/apache-logs-based-autoblock"
+PROJECT_DIR = "/home/ek/ekomateas.dev/apache-logs-based-autoblock"
 
 STATE_FILE = f"{PROJECT_DIR}/state.json"
 
@@ -21,16 +21,16 @@ CONF_FILE = "/etc/apache2/conf-available/logs-based-autoblock.conf"
 ACCESS_LOGS = [
     {"vhost": "localhost", "path": "/var/log/apache2/access.log"},
     {
-        "vhost": "test.domain.com",
-        "path": "/var/www/test.domain.com/access.log",
+        "vhost": "dev.mixup.pictures",
+        "path": "/var/www/dev.mixup.pictures/__apache_logs/access.log",
     },
 ]
 
 ERROR_LOGS = [
     {"vhost": "localhost", "path": "/var/log/apache2/error.log"},
     {
-        "vhost": "test.domain.com",
-        "path": "/var/www/test.domain.com/error.log",
+        "vhost": "dev.mixup.pictures",
+        "path": "/var/www/dev.mixup.pictures/__apache_logs/error.log",
     },
 ]
 
@@ -246,7 +246,6 @@ def process_error_logs(state):
 def generate_conf(state):
 
     generated = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-
     lines = [
         "# =====================================",
         "# AUTO GENERATED FILE",
@@ -254,7 +253,9 @@ def generate_conf(state):
         f"# Generated: {generated}",
         "# =====================================",
         "",
-        "RewriteEngine On",
+        "<Location />",
+        "    <RequireAll>",
+        "        Require all granted",
         "",
     ]
 
@@ -267,24 +268,19 @@ def generate_conf(state):
 
         blocked_at = info.get("blocked_at", "Unknown")
         source_log = info.get("source_log", "Unknown")
-
-        escaped = ip.replace(".", "\\.")
-
-        lines.append(f"# Source: {source_log}")
-        lines.append(f"# IP: {ip}")
-
-        lines.append(f"# Reason: {reason}")
-
-        lines.append(f"# VHost: {vhost}")
-
-        lines.append(f"# Blocked: {blocked_at}")
-
-        lines.append(f"RewriteCond %{{REMOTE_ADDR}} ^{escaped}$")
-
-        lines.append("RewriteRule ^ - [F,L]")
-
+        lines.append(f"        # Source: {source_log}")
+        lines.append(f"        # Reason: {reason}")
+        lines.append(f"        # VHost: {vhost}")
+        lines.append(f"        # Blocked: {blocked_at}")
+        lines.append(f"        Require not ip {ip}")
         lines.append("")
 
+    lines.extend(
+        [
+            "    </RequireAll>",
+            "</Location>",
+        ]
+    )
     return "\n".join(lines)
 
 
