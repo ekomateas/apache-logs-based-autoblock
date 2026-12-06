@@ -12,7 +12,7 @@ import re
 # Configuration
 # ==========================================================
 
-PROJECT_DIR = "/home/ek/ekomateas.dev/apache-logs-based-autoblock"
+PROJECT_DIR = "/opt/apache-logs-based-autoblock"
 
 STATE_FILE = f"{PROJECT_DIR}/state.json"
 
@@ -21,16 +21,16 @@ CONF_FILE = "/etc/apache2/conf-available/logs-based-autoblock.conf"
 ACCESS_LOGS = [
     {"vhost": "localhost", "path": "/var/log/apache2/access.log"},
     {
-        "vhost": "dev.mixup.pictures",
-        "path": "/var/www/dev.mixup.pictures/__apache_logs/access.log",
+        "vhost": "testdomain.com",
+        "path": "/var/www/testdomain.com/access.log",
     },
 ]
 
 ERROR_LOGS = [
     {"vhost": "localhost", "path": "/var/log/apache2/error.log"},
     {
-        "vhost": "dev.mixup.pictures",
-        "path": "/var/www/dev.mixup.pictures/__apache_logs/error.log",
+        "vhost": "testdomain.com",
+        "path": "/var/www/testdomain.com/error.log",
     },
 ]
 
