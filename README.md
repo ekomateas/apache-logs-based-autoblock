@@ -108,7 +108,7 @@ Example:
 # Generated: 2026-12-06 20:58:42
 # =====================================
 
-<Location />
+<Directory /var/www/>
     <RequireAll>
         Require all granted
 
