@@ -102,15 +102,21 @@ Reason:
 Example:
 
 ```apache
-RewriteEngine On
+# =====================================
+# AUTO GENERATED FILE
+# apache-logs-based-autoblock
+# Generated: 2026-12-06 20:58:42
+# =====================================
 
-# IP: 138.2.225.106
-# Reason: CONNECT scan
-# VHost: localhost
-# Blocked: 2026-12-05T14:35:13+00:00
+<Location />
+    <RequireAll>
+        Require all granted
 
-RewriteCond %{REMOTE_ADDR} ^138\.2\.225\.106$
-RewriteRule ^ - [F,L]
+        # Source: /var/log/apache2/access.log
+        # Reason: CONNECT scan
+        # VHost: localhost
+        # Blocked: 2026-12-05T13:04:46.454923+00:00
+        Require not ip 138.2.225.106
 ```
 
 ---
