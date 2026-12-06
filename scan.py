@@ -11,7 +11,7 @@ import re
 # ==========================================================
 # Configuration
 # ==========================================================
-
+APACHE_ROOT = "/var/www/"
 PROJECT_DIR = "/opt/apache-logs-based-autoblock"
 
 STATE_FILE = f"{PROJECT_DIR}/state.json"
@@ -253,7 +253,7 @@ def generate_conf(state):
         f"# Generated: {generated}",
         "# =====================================",
         "",
-        "<Location />",
+        f"<Directory {APACHE_ROOT}>",
         "    <RequireAll>",
         "        Require all granted",
         "",
@@ -278,7 +278,7 @@ def generate_conf(state):
     lines.extend(
         [
             "    </RequireAll>",
-            "</Location>",
+            "</Directory>",
         ]
     )
     return "\n".join(lines)
